@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberShield — Защита сети</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">🛡</span>
+      <span class="logo-text">Cyber<span class="accent">Shield</span></span>
+      <span class="logo-sub">ДИПЛОМНЫЙ ПРОЕКТ</span>
+    </div>
+    <div class="header-status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusLabel">ИНИЦИАЛИЗАЦИЯ…</span>
+      <span class="uptime-badge" id="uptimeBadge">00:00:00</span>
+    </div>
+  </div>
+</header>
+
+<div class="alert-banner" id="alertBanner" style="display:none">
+  <span class="alert-icon">⚠</span>
+  <span id="alertText">Обнаружена подозрительная активность!</span>
+</div>
+
+<main class="main">
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">ВСЕГО ЗАПРОСОВ</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub">с момента запуска</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill blue" id="barTotal"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">ЗАБЛОКИРОВАНО</div>
+      <div class="kpi-value red" id="kpiBlocked">—</div>
+      <div class="kpi-sub">запросов отклонено</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill red" id="barBlocked"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">ПОДОЗРИТЕЛЬНЫХ</div>
+      <div class="kpi-value yellow" id="kpiSuspicious">—</div>
+      <div class="kpi-sub">аномальных запросов</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill yellow" id="barSuspicious"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">ЗАБЛОКИР. IP</div>
+      <div class="kpi-value orange" id="kpiBlockedIPs">—</div>
+      <div class="kpi-sub">в данный момент</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill orange" id="barIPs"></div></div>
+    </div>
+  </section>
+
+  <section class="two-col">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🔬 ТЕСТ ENDPOINTS</span>
+        <span class="panel-hint">нажмите несколько раз быстро</span>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-blue"   onclick="testEndpoint('/api/test',this)">/api/test</button>
+        <button class="btn btn-purple" onclick="testEndpoint('/api/heavy',this)">/api/heavy</button>
+        <button class="btn btn-green"  onclick="floodTest(this)">🌊 Симуляция атаки</button>
+        <button class="btn btn-gray"   onclick="clearResult()">Очистить</button>
+        <button class="btn btn-red"    onclick="unblockAll(this)">🔓 Разблокировать всё</button>
+      </div>
+      <div class="result-box" id="resultBox">
+        <span class="result-placeholder">← Нажмите кнопку для теста</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🚫 ЗАБЛОКИРОВАННЫЕ IP</span>
+        <span class="badge red" id="blockedIPCount">0</span>
+      </div>
+      <div id="blockedIPList" class="ip-list">
+        <div class="empty-state">Нет заблокированных IP</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="two-col">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">⚙ ПАРАМЕТРЫ ДЕТЕКТОРА</span></div>
+      <table class="config-table" id="configTable">
+        <tr><td>Окно наблюдения</td><td class="val">—</td></tr>
+        <tr><td>Лимит запросов</td><td class="val">—</td></tr>
+        <tr><td>Порог подозр.</td><td class="val">—</td></tr>
+        <tr><td>Длительность блок.</td><td class="val">—</td></tr>
+      </table>
+      <div class="algo-note">
+        <strong>Алгоритм:</strong> метод скользящего окна (Sliding Window).<br>
+        Запросы свыше лимита за период → IP временно блокируется (HTTP 429).
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">📈 АКТИВНОСТЬ (последние 20 тиков)</span></div>
+      <canvas id="sparkCanvas" width="440" height="160"></canvas>
+    </div>
+  </section>
+
+  <section class="panel full-width">
+    <div class="panel-header">
+      <span class="panel-title">⚡ СОБЫТИЯ ОБНАРУЖЕНИЯ АТАК</span>
+      <span class="badge red" id="eventCount">0</span>
+    </div>
+    <div id="attackEvents" class="event-list">
+      <div class="empty-state">Атаки не обнаружены</div>
+    </div>
+  </section>
+
+  <section class="panel full-width">
+    <div class="panel-header">
+      <span class="panel-title">📋 ЖУРНАЛ ЗАПРОСОВ</span>
+      <span class="badge blue" id="logCount">0</span>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead>
+          <tr><th>Время</th><th>IP</th><th>Метод</th><th>Endpoint</th><th>Статус</th><th>Мс</th><th>Детектор</th></tr>
+        </thead>
+        <tbody id="logBody">
+          <tr><td colspan="7" class="empty-state">Ожидание запросов…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  CyberShield · Дипломный проект · Python / FastAPI · Sliding Window Algorithm ·
+  <span id="footerTime"></span>
+</footer>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
